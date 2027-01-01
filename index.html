@@ -230,6 +230,29 @@ section.reveal{opacity:1;transform:none}
 #fwCanvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999}
 #open:disabled,#introNo:disabled{pointer-events:none;opacity:1}
 #open:disabled:hover,#introNo:disabled:hover{transform:none}
+header{position:relative}
+#settingsBtn{position:absolute;top:16px;right:16px;z-index:10;width:44px;height:44px;border-radius:50%;border:2px solid #ffc2d4;background:#fff5f8ee;color:#c2185b;font-size:1.25rem;line-height:1;display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 14px #ff5c8a44;transition:transform .25s,box-shadow .25s}
+#settingsBtn:hover{transform:scale(1.08) rotate(22deg);box-shadow:0 6px 18px #ff5c8a66}
+#settingsModal{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(92,15,51,.36);backdrop-filter:blur(4px)}
+.cfg-box{width:min(420px,100%);max-height:92vh;overflow-y:auto;background:#fff8fb;color:#5c0f33;border:2px solid #ffb3c7;border-radius:22px;padding:22px 20px;box-shadow:0 16px 40px #5c0f3344,0 0 28px #ff8fab66;text-align:left}
+.cfg-box h3{text-align:center;color:#c2185b;margin-bottom:14px;font-size:1.9rem}
+.cfg-info{background:#fff;border:1.5px solid #ffd1dc;border-radius:14px;padding:10px 12px;font-size:.9rem;margin-bottom:14px;line-height:1.5}
+.cfg-info b{color:#a80f45}
+.cfg-row{margin-bottom:12px}
+.cfg-row label{display:block;font-weight:700;font-size:.92rem;margin-bottom:5px;color:#6d1038}
+.cfg-box input,.cfg-box select{font:600 .95rem Quicksand,sans-serif;color:#5c0f33;background:#fff;border:2px solid #ffb3c7;border-radius:12px;padding:9px 10px;min-height:42px;outline:none}
+.cfg-box input:focus,.cfg-box select:focus{border-color:#d81b60;box-shadow:0 0 0 3px #ff8fab44}
+#cfgDate{width:100%}
+.cfg-time{display:flex;align-items:center;gap:8px}
+.cfg-time select{flex:1;min-width:0}
+.cfg-time span{font-weight:700;color:#c2185b}
+.cfg-msg{min-height:1.4em;font-size:.88rem;font-weight:700;margin:8px 0 4px;text-align:center;color:#c2185b}
+.cfg-msg.err{color:#b00020}
+.cfg-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:10px}
+.cfg-actions .btn{margin:0;padding:10px 16px;font-size:.92rem;text-decoration:none;border:2px solid #d81b60;box-shadow:0 4px 12px #d81b6033}
+#cfgSave{background:linear-gradient(90deg,#ff4d79,#c9184a);color:#fff}
+#cfgReset,#cfgClose{background:#fff;color:#a80f45;border-color:#ffb3c7}
+@media(max-width:768px){header{padding-top:64px}#settingsBtn{top:12px;right:12px;width:40px;height:40px;font-size:1.15rem}}
 </style>
 </head>
 <body class="blue">
@@ -239,6 +262,7 @@ section.reveal{opacity:1;transform:none}
 <svg width="0" height="0" aria-hidden="true"><clipPath id="heart" clipPathUnits="objectBoundingBox"><path d="M.5 1C.2 .8 0 .6 0 .32C0 .12 .14 0 .29 0C.39 0 .47 .05 .5 .13C.53 .05 .61 0 .71 0C.86 0 1 .12 1 .32C1 .6 .8 .8 .5 1Z"/></clipPath></svg>
 
 <header id="welcome">
+  <button type="button" id="settingsBtn" aria-label="Countdown settings" title="Countdown settings">⚙️</button>
   <h1>Happy Birthday, Sab Chlo! ❤️</h1>
   <p>Today the world got its most beautiful gift: you. I made this little corner of pink and roses so you can feel how much you mean to me.</p>
   <p class="dob">Born 2 January 2005, turning 22 🎈</p>
@@ -247,6 +271,31 @@ section.reveal{opacity:1;transform:none}
   <p class="ask">I have a little surprise for you! Wanna see it??</p>
   <div><button class="btn big" id="open" disabled aria-disabled="true" tabindex="-1">Yes 💝</button> <button class="btn soft" id="introNo" disabled aria-disabled="true" tabindex="-1">No</button></div>
   <div id="wrong" hidden><h2>Wrong answer!!</h2><div class="cat">😾</div><p id="secs"></p><button class="btn soft" id="again">Try again</button></div>
+  <div id="settingsModal" hidden role="dialog" aria-modal="true" aria-labelledby="cfgTitle">
+    <div class="cfg-box">
+      <h3 id="cfgTitle">Countdown Settings ⚙️</h3>
+      <div class="cfg-info">
+        <div><b>Current Target:</b> <span id="cfgCurrent"></span></div>
+        <div><b>Timezone:</b> IST (Asia/Kolkata)</div>
+      </div>
+      <div class="cfg-row">
+        <label for="cfgDate">Target Date</label>
+        <input type="date" id="cfgDate">
+      </div>
+      <div class="cfg-row">
+        <label for="cfgHour">Target Time (IST)</label>
+        <div class="cfg-time">
+          <select id="cfgHour" aria-label="Hour"></select><span>:</span><select id="cfgMin" aria-label="Minute"></select><select id="cfgAmPm" aria-label="AM or PM"><option value="AM">AM</option><option value="PM">PM</option></select>
+        </div>
+      </div>
+      <p id="cfgMsg" class="cfg-msg" aria-live="polite"></p>
+      <div class="cfg-actions">
+        <button type="button" class="btn" id="cfgSave">Save Changes</button>
+        <button type="button" class="btn soft" id="cfgReset">Reset to Default</button>
+        <button type="button" class="btn soft" id="cfgClose">Close</button>
+      </div>
+    </div>
+  </div>
 </header>
 
 <div id="surprise" hidden>
@@ -756,10 +805,32 @@ const fw = (() => {
     raf = requestAnimationFrame(frame);
   }
 
-  return { start };
+  return { start, stop: cleanup };
 })();
 
-const unlockAt = new Date("2027-01-02T00:00:00+05:30").getTime();
+const DEFAULT_UNLOCK_AT = new Date("2027-01-02T00:00:00+05:30").getTime();
+const TARGET_KEY = "sabChloCountdownTargetMs";
+const IST_OFFSET_MS = 5.5 * 3600 * 1000;
+
+function loadStoredTarget() {
+  try {
+    const raw = localStorage.getItem(TARGET_KEY);
+    if (!raw) return DEFAULT_UNLOCK_AT;
+    const ms = Number(raw);
+    return Number.isFinite(ms) && ms > 0 ? ms : DEFAULT_UNLOCK_AT;
+  } catch {
+    return DEFAULT_UNLOCK_AT;
+  }
+}
+
+function saveStoredTarget(ms) {
+  try {
+    if (ms === DEFAULT_UNLOCK_AT) localStorage.removeItem(TARGET_KEY);
+    else localStorage.setItem(TARGET_KEY, String(ms));
+  } catch {}
+}
+
+let unlockAt = loadStoredTarget();
 const openBtn = $("#open"), introNoBtn = $("#introNo");
 let unlocked = false, wasLockedOnLoad = false, midnightFired = false, countTimer = 0;
 
@@ -877,7 +948,76 @@ $("#voice").onclick = () => {
   confetti(r.x + r.width / 2, r.y + r.height / 2, 30);
 };
 
-// countdown to 2 January 2027, 12:00 AM IST (Asia/Kolkata)
+// countdown to configured IST (Asia/Kolkata) target
+function toISTParts(ms) {
+  const d = new Date(ms + IST_OFFSET_MS);
+  const yyyy = String(d.getUTCFullYear()).padStart(4, "0");
+  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  const h24 = d.getUTCHours();
+  const min = d.getUTCMinutes();
+  return {
+    date: `${yyyy}-${mm}-${dd}`,
+    hour12: String(h24 % 12 || 12),
+    min: String(min),
+    ampm: h24 >= 12 ? "PM" : "AM"
+  };
+}
+
+function parseISTTarget(dateStr, hour12Str, minStr, ampm) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || "").trim());
+  if (!m) return NaN;
+  const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+  const chk = new Date(Date.UTC(y, mo - 1, d));
+  if (chk.getUTCFullYear() !== y || chk.getUTCMonth() !== mo - 1 || chk.getUTCDate() !== d) return NaN;
+  const h12 = Number(hour12Str), min = Number(minStr);
+  if (!Number.isInteger(h12) || h12 < 1 || h12 > 12 || !Number.isInteger(min) || min < 0 || min > 59) return NaN;
+  if (ampm !== "AM" && ampm !== "PM") return NaN;
+  const h24 = ampm === "AM" ? (h12 === 12 ? 0 : h12) : (h12 === 12 ? 12 : h12 + 12);
+  return Date.UTC(y, mo - 1, d, h24, min, 0) - IST_OFFSET_MS;
+}
+
+function formatISTTarget(ms) {
+  try {
+    return new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric", month: "long", day: "numeric",
+      hour: "numeric", minute: "2-digit", hour12: true
+    }).format(new Date(ms)) + " IST";
+  } catch {
+    const p = toISTParts(ms);
+    return `${p.date} ${p.hour12}:${p.min.padStart(2, "0")} ${p.ampm} IST`;
+  }
+}
+
+for (let h = 1; h <= 12; h++) {
+  const opt = document.createElement("option");
+  opt.value = String(h);
+  opt.textContent = String(h).padStart(2, "0");
+  $("#cfgHour").append(opt);
+}
+for (let mn = 0; mn < 60; mn++) {
+  const opt = document.createElement("option");
+  opt.value = String(mn);
+  opt.textContent = String(mn).padStart(2, "0");
+  $("#cfgMin").append(opt);
+}
+
+function syncSettingsUI() {
+  const p = toISTParts(unlockAt);
+  $("#cfgDate").value = p.date;
+  $("#cfgHour").value = p.hour12;
+  $("#cfgMin").value = p.min;
+  $("#cfgAmPm").value = p.ampm;
+  $("#cfgCurrent").textContent = formatISTTarget(unlockAt);
+}
+
+function showCfgMsg(text, isErr) {
+  const el = $("#cfgMsg");
+  el.textContent = text;
+  el.classList.toggle("err", !!isErr);
+}
+
 function countdown() {
   const now = new Date();
   const remMs = unlockAt - now.getTime();
@@ -905,8 +1045,59 @@ function countdown() {
   }
   if (countTimer) { clearInterval(countTimer); countTimer = 0; }
 }
-countdown();
-if (!unlocked) countTimer = setInterval(countdown, 250);
+
+function startCountdownLoop() {
+  if (countTimer) { clearInterval(countTimer); countTimer = 0; }
+  countdown();
+  if (!unlocked) countTimer = setInterval(countdown, 250);
+}
+
+function applyTarget(newMs) {
+  if (countTimer) { clearInterval(countTimer); countTimer = 0; }
+  unlockAt = newMs;
+  saveStoredTarget(newMs);
+  midnightFired = false;
+  wasLockedOnLoad = newMs > Date.now();
+  fw.stop();
+  startCountdownLoop();
+  syncSettingsUI();
+}
+
+function openSettings() {
+  syncSettingsUI();
+  showCfgMsg("", false);
+  $("#settingsModal").hidden = false;
+  $("#cfgDate").focus();
+}
+
+function closeSettings() {
+  $("#settingsModal").hidden = true;
+  $("#settingsBtn").focus();
+}
+
+$("#settingsBtn").onclick = openSettings;
+$("#cfgClose").onclick = closeSettings;
+$("#settingsModal").onclick = e => { if (e.target === $("#settingsModal")) closeSettings(); };
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !$("#settingsModal").hidden) closeSettings();
+});
+
+$("#cfgSave").onclick = () => {
+  const newMs = parseISTTarget($("#cfgDate").value, $("#cfgHour").value, $("#cfgMin").value, $("#cfgAmPm").value);
+  if (!Number.isFinite(newMs) || newMs <= Date.now()) {
+    showCfgMsg("Please select a valid future date and time in IST.", true);
+    return;
+  }
+  applyTarget(newMs);
+  closeSettings();
+};
+
+$("#cfgReset").onclick = () => {
+  applyTarget(DEFAULT_UNLOCK_AT);
+  showCfgMsg("Reset to default (January 2, 2027, 12:00 AM IST).", false);
+};
+
+startCountdownLoop();
 document.addEventListener("visibilitychange", () => { if (!unlocked) countdown(); });
 
 // envelope letter
