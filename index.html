@@ -227,11 +227,15 @@ section.reveal{opacity:1;transform:none}
 #yes,#forever{position:relative;z-index:2}
 @media(max-width:768px){section{min-height:auto;padding-top:24px;padding-bottom:24px}.pager{position:static;display:flex;justify-content:center;gap:10px;padding:0 12px 24px}}
 @media(max-width:420px){#clock{flex-wrap:wrap;gap:8px}#clock span{min-width:64px}}
+#fwCanvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999}
+#open:disabled,#introNo:disabled{pointer-events:none;opacity:1}
+#open:disabled:hover,#introNo:disabled:hover{transform:none}
 </style>
 </head>
 <body class="blue">
 
 <div id="sky" aria-hidden="true"></div>
+<canvas id="fwCanvas" aria-hidden="true" hidden></canvas>
 <svg width="0" height="0" aria-hidden="true"><clipPath id="heart" clipPathUnits="objectBoundingBox"><path d="M.5 1C.2 .8 0 .6 0 .32C0 .12 .14 0 .29 0C.39 0 .47 .05 .5 .13C.53 .05 .61 0 .71 0C.86 0 1 .12 1 .32C1 .6 .8 .8 .5 1Z"/></clipPath></svg>
 
 <header id="welcome">
@@ -241,7 +245,7 @@ section.reveal{opacity:1;transform:none}
   <div id="count" aria-live="polite"><p id="countText">Counting down to your day</p>
     <div id="clock"><span><b id="cd">0</b>days</span><span><b id="ch">0</b>hours</span><span><b id="cm">0</b>mins</span><span><b id="cs">0</b>secs</span></div></div>
   <p class="ask">I have a little surprise for you! Wanna see it??</p>
-  <div><button class="btn big" id="open">Yes 💝</button> <button class="btn soft" id="introNo">No</button></div>
+  <div><button class="btn big" id="open" disabled aria-disabled="true" tabindex="-1">Yes 💝</button> <button class="btn soft" id="introNo" disabled aria-disabled="true" tabindex="-1">No</button></div>
   <div id="wrong" hidden><h2>Wrong answer!!</h2><div class="cat">😾</div><p id="secs"></p><button class="btn soft" id="again">Try again</button></div>
 </header>
 
@@ -441,7 +445,349 @@ $("#mp3").onchange = e => {
   play();
 };
 
-$("#open").onclick = () => {
+// full-screen fireworks engine
+const fw = (() => {
+  const canvas = $("#fwCanvas");
+  const ctx = canvas.getContext("2d");
+  const palette = ["#ff1744", "#ff4081", "#ff9100", "#ffd600", "#00e676", "#00b0ff", "#651fff", "#f50057", "#ff6d00", "#00e5ff"];
+  let W = 0, H = 0, raf = 0, active = false, startAt = 0, duration = 5000, lastAt = 0;
+  let rockets = [], sparks = [], confettiBits = [], timers = [];
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = innerWidth; H = innerHeight;
+    canvas.width = Math.max(1, Math.floor(W * dpr));
+    canvas.height = Math.max(1, Math.floor(H * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function pickColor() { return palette[(Math.random() * palette.length) | 0]; }
+
+  function drawHeart(x, y, size, rot, color, alpha) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    const s = size * 0.55;
+    ctx.moveTo(0, s * 0.65);
+    ctx.bezierCurveTo(s * 1.35, -s * 0.25, s * 0.85, -s * 1.35, 0, -s * 0.45);
+    ctx.bezierCurveTo(-s * 0.85, -s * 1.35, -s * 1.35, -s * 0.25, 0, s * 0.65);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function addSpark(opts) {
+    if (sparks.length < (W < 640 ? 750 : 1250)) sparks.push(opts);
+  }
+
+  function explode(x, y, style, grand) {
+    const baseColor = pickColor(), altColor = pickColor();
+    const count = style === "heart" ? (grand ? 52 : 36) : style === "cracker" ? (grand ? 56 : 42) : (grand ? 64 : 48);
+
+    if (style === "heart") {
+      const scale = (grand ? 12.5 : 10) + Math.random() * 4;
+      for (let i = 0; i < count; i++) {
+        const a = (Math.PI * 2 * i) / count;
+        const hx = 16 * Math.pow(Math.sin(a), 3);
+        const hy = -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a));
+        const jitter = 0.92 + Math.random() * 0.16;
+        addSpark({
+          x, y, px: x, py: y,
+          vx: hx * scale * jitter, vy: hy * scale * jitter,
+          g: 110, drag: 0.965, life: 1.15 + Math.random() * 0.45, age: 0,
+          size: 3.4 + Math.random() * 2.2,
+          color: i % 3 === 0 ? "#ff4081" : i % 3 === 1 ? "#ff1744" : "#ffd600",
+          heart: true, rot: (Math.random() - 0.5) * 0.6, vrot: (Math.random() - 0.5) * 2.5,
+          twinkle: true
+        });
+      }
+      const floatHearts = grand ? 16 : 8;
+      for (let i = 0; i < floatHearts; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = 45 + Math.random() * 140;
+        addSpark({
+          x, y, px: x, py: y,
+          vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - 35,
+          g: 55, drag: 0.97, life: 1.4 + Math.random() * 0.6, age: 0,
+          size: 7 + Math.random() * 6,
+          color: i % 2 === 0 ? "#ff1744" : "#ff4081",
+          heart: true, rot: (Math.random() - 0.5) * 0.5, vrot: (Math.random() - 0.5) * 2,
+          twinkle: true
+        });
+      }
+    } else if (style === "cracker") {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = (grand ? 140 : 110) + Math.random() * (grand ? 320 : 260);
+        addSpark({
+          x, y, px: x, py: y,
+          vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+          g: 230, drag: 0.955, life: 0.8 + Math.random() * 0.6, age: 0,
+          size: 2.2 + Math.random() * 2.4,
+          color: i % 3 === 0 ? "#ffd600" : i % 3 === 1 ? "#ffffff" : baseColor,
+          twinkle: true
+        });
+      }
+    } else {
+      const dual = style === "ring";
+      for (let i = 0; i < count; i++) {
+        const a = dual ? (Math.PI * 2 * i) / count : Math.random() * Math.PI * 2;
+        const spd = dual ? (170 + (i % 2) * 110) : (90 + Math.random() * (grand ? 310 : 260));
+        addSpark({
+          x, y, px: x, py: y,
+          vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+          g: 185, drag: 0.96, life: 1.0 + Math.random() * 0.65, age: 0,
+          size: 2.5 + Math.random() * 2.3,
+          color: i % 2 === 0 ? baseColor : altColor,
+          twinkle: Math.random() > 0.45
+        });
+      }
+    }
+
+    const confCount = grand ? 24 : 16;
+    if (confettiBits.length < (W < 640 ? 220 : 380)) {
+      for (let i = 0; i < confCount; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = 80 + Math.random() * 240;
+        confettiBits.push({
+          x, y,
+          vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - 60,
+          w: 6 + Math.random() * 6, h: 4 + Math.random() * 4,
+          rot: Math.random() * Math.PI * 2, vrot: (Math.random() - 0.5) * 9,
+          sway: Math.random() * 6,
+          color: pickColor(),
+          heart: grand && i % 3 === 0,
+          life: 1.7 + Math.random() * 1.0, age: 0
+        });
+      }
+    }
+  }
+
+  function launchRocket(sx, sy, tx, ty, style, grand) {
+    const travel = 0.36 + Math.random() * 0.24;
+    const g = 180;
+    rockets.push({
+      x: sx, y: sy, px: sx, py: sy,
+      vx: (tx - sx) / travel,
+      vy: (ty - sy - 0.5 * g * travel * travel) / travel,
+      g, age: 0, travel, style, grand, color: pickColor()
+    });
+  }
+
+  function schedule(ms, fn) {
+    const id = setTimeout(() => { if (active) fn(); }, ms);
+    timers.push(id);
+  }
+
+  function cleanup() {
+    active = false;
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    timers.forEach(clearTimeout);
+    timers = [];
+    rockets = [];
+    sparks = [];
+    confettiBits = [];
+    window.removeEventListener("resize", resize);
+    ctx.clearRect(0, 0, W, H);
+    canvas.hidden = true;
+  }
+
+  function frame(now) {
+    if (!active) return;
+    const dt = Math.min((now - lastAt) / 1000, 0.05);
+    lastAt = now;
+    const elapsed = now - startAt;
+    const globalFade = elapsed > duration - 750 ? Math.max(0, (duration - elapsed) / 750) : 1;
+
+    ctx.clearRect(0, 0, W, H);
+
+    for (let i = rockets.length - 1; i >= 0; i--) {
+      const r = rockets[i];
+      r.px = r.x; r.py = r.y;
+      r.age += dt;
+      r.vy += r.g * dt;
+      r.x += r.vx * dt;
+      r.y += r.vy * dt;
+
+      ctx.save();
+      ctx.globalAlpha = globalFade;
+      ctx.strokeStyle = r.color;
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(r.px, r.py);
+      ctx.lineTo(r.x, r.y);
+      ctx.stroke();
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      if (r.age >= r.travel) {
+        explode(r.x, r.y, r.style, r.grand);
+        rockets.splice(i, 1);
+      }
+    }
+
+    const dragPow = Math.pow(0.985, dt * 60);
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const p = sparks[i];
+      p.px = p.x; p.py = p.y;
+      p.age += dt;
+      if (p.age >= p.life) { sparks.splice(i, 1); continue; }
+      const f = Math.pow(p.drag, dt * 60);
+      p.vx *= f; p.vy *= f;
+      p.vy += p.g * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      const lifeFade = Math.max(0, 1 - p.age / p.life);
+      const flicker = p.twinkle ? (0.55 + 0.45 * Math.sin(p.age * 38 + i)) : 1;
+      const alpha = lifeFade * flicker * globalFade;
+
+      if (p.heart) {
+        p.rot += (p.vrot || 0) * dt;
+        drawHeart(p.x, p.y, p.size * 2.1, p.rot, p.color, alpha);
+      } else {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = p.size;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(p.px, p.py);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+        ctx.fillStyle = "#fff";
+        ctx.globalAlpha = alpha * 0.85;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    for (let i = confettiBits.length - 1; i >= 0; i--) {
+      const c = confettiBits[i];
+      c.age += dt;
+      if (c.age >= c.life || c.y > H + 30) { confettiBits.splice(i, 1); continue; }
+      c.vx *= dragPow;
+      c.vy = Math.min(c.vy + 165 * dt, 220);
+      c.x += (c.vx + Math.sin(c.age * 6 + c.sway) * 24) * dt;
+      c.y += c.vy * dt;
+      c.rot += c.vrot * dt;
+      const alpha = Math.max(0, 1 - c.age / c.life) * globalFade;
+      if (c.heart) {
+        drawHeart(c.x, c.y, c.w * 1.45, c.rot, c.color, alpha);
+      } else {
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.rot);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = c.color;
+        ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+        ctx.restore();
+      }
+    }
+
+    if (elapsed >= duration || (elapsed > 4400 && !rockets.length && !sparks.length && !confettiBits.length)) {
+      cleanup();
+      return;
+    }
+    raf = requestAnimationFrame(frame);
+  }
+
+  function start(mode) {
+    cleanup();
+    const grand = mode === "yes";
+    duration = grand ? 5200 : 5000;
+    active = true;
+    canvas.hidden = false;
+    resize();
+    window.addEventListener("resize", resize);
+    startAt = lastAt = performance.now();
+
+    const zones = () => [
+      [W * 0.5, H * 0.42],
+      [W * 0.16, H * 0.2],
+      [W * 0.84, H * 0.2],
+      [W * 0.5, H * 0.18],
+      [W * 0.18, H * 0.78],
+      [W * 0.82, H * 0.78],
+      [W * 0.5, H * 0.75]
+    ];
+
+    zones().forEach(([x, y], idx) => {
+      const style = grand ? (idx % 2 === 0 ? "heart" : "cracker") : (idx % 2 === 0 ? "peony" : "cracker");
+      explode(x + (Math.random() - 0.5) * 40, y + (Math.random() - 0.5) * 30, style, grand);
+    });
+
+    const origins = () => [
+      [W * 0.15, H], [W * 0.5, H], [W * 0.85, H],
+      [0, H * 0.85], [W, H * 0.85],
+      [0, H * 0.5], [W, H * 0.5]
+    ];
+    const waves = grand ? [180, 550, 950, 1400, 1850, 2350, 2850, 3350, 3800] : [250, 750, 1300, 1900, 2500, 3150, 3750];
+    const styles = grand ? ["heart", "cracker", "ring", "heart", "peony"] : ["peony", "cracker", "ring", "peony"];
+
+    waves.forEach((delay, wIdx) => {
+      schedule(delay, () => {
+        const count = grand ? (wIdx === waves.length - 1 ? 5 : 3) : 2;
+        const origs = origins();
+        for (let k = 0; k < count; k++) {
+          const [ox, oy] = origs[(wIdx + k * 2) % origs.length];
+          const tx = W * (0.12 + Math.random() * 0.76);
+          const ty = H * (0.14 + Math.random() * 0.68);
+          launchRocket(ox, oy, tx, ty, styles[(wIdx + k) % styles.length], grand);
+        }
+      });
+    });
+
+    if (grand) {
+      schedule(3100, () => {
+        zones().forEach(([x, y], idx) => {
+          explode(x, y, idx % 2 === 0 ? "heart" : "cracker", true);
+        });
+      });
+    }
+
+    raf = requestAnimationFrame(frame);
+  }
+
+  return { start };
+})();
+
+const unlockAt = new Date("2027-01-02T00:00:00+05:30").getTime();
+const openBtn = $("#open"), introNoBtn = $("#introNo");
+let unlocked = false, wasLockedOnLoad = false, midnightFired = false, countTimer = 0;
+
+function setGateLocked(locked) {
+  unlocked = !locked;
+  [openBtn, introNoBtn].forEach(b => {
+    b.disabled = locked;
+    if (locked) {
+      b.setAttribute("aria-disabled", "true");
+      b.tabIndex = -1;
+    } else {
+      b.removeAttribute("aria-disabled");
+      b.removeAttribute("tabindex");
+    }
+  });
+}
+
+[openBtn, introNoBtn].forEach(b => {
+  ["click", "touchstart", "pointerdown", "keydown"].forEach(ev => {
+    b.addEventListener(ev, e => {
+      if (!unlocked) { e.preventDefault(); e.stopImmediatePropagation(); }
+    }, true);
+  });
+});
+
+openBtn.onclick = e => {
+  if (!unlocked) { e.preventDefault(); return; }
+  fw.start("yes");
   $("#surprise").hidden = false;
   confetti();
   play();
@@ -531,17 +877,37 @@ $("#voice").onclick = () => {
   confetti(r.x + r.width / 2, r.y + r.height / 2, 30);
 };
 
-// countdown to 2 January
+// countdown to 2 January 2027, 12:00 AM IST (Asia/Kolkata)
 function countdown() {
-  const now = new Date(), today = now.getMonth() === 0 && now.getDate() === 2;
-  let target = new Date(now.getFullYear(), 0, 2);
-  if (now >= target) target.setFullYear(now.getFullYear() + 1);
-  $("#clock").hidden = today;
-  $("#countText").textContent = today ? "It's your birthday today, Sab Chlo! 🎉" : "Counting down to your day";
-  let t = Math.floor((target - now) / 1000);
-  [["#cd", 86400], ["#ch", 3600], ["#cm", 60], ["#cs", 1]].forEach(([id, s]) => { $(id).textContent = Math.floor(t / s); t %= s; });
+  const now = new Date();
+  const remMs = unlockAt - now.getTime();
+  if (remMs > 0) {
+    wasLockedOnLoad = true;
+    setGateLocked(true);
+    $("#clock").hidden = false;
+    $("#countText").textContent = "Counting down to your day";
+    let t = Math.ceil(remMs / 1000);
+    [["#cd", 86400], ["#ch", 3600], ["#cm", 60], ["#cs", 1]].forEach(([id, s]) => {
+      $(id).textContent = String(Math.floor(t / s)).padStart(2, "0");
+      t %= s;
+    });
+    return;
+  }
+
+  ["#cd", "#ch", "#cm", "#cs"].forEach(id => { $(id).textContent = "00"; });
+  $("#clock").hidden = false;
+  $("#countText").textContent = "It's your birthday today, Sab Chlo! 🎉";
+  setGateLocked(false);
+
+  if (wasLockedOnLoad && !midnightFired) {
+    midnightFired = true;
+    fw.start("midnight");
+  }
+  if (countTimer) { clearInterval(countTimer); countTimer = 0; }
 }
-countdown(); setInterval(countdown, 1000);
+countdown();
+if (!unlocked) countTimer = setInterval(countdown, 250);
+document.addEventListener("visibilitychange", () => { if (!unlocked) countdown(); });
 
 // envelope letter
 $("#seal").onclick = () => { $("#note").hidden = false; $("#seal").hidden = true; confetti(); };
@@ -561,6 +927,7 @@ setInterval(() => {
 const order = ["gifts", "little", "memories", "music", "questions", "cake", "teddy", "letter", "end"];
 let at = 0;
 function go(id) {
+  if (!unlocked) return;
   at = Math.max(0, order.indexOf(id));
   order.forEach(p => document.getElementById(p).hidden = p !== order[at]);
   $("#welcome").hidden = true;
@@ -571,10 +938,11 @@ function go(id) {
 $("#back").onclick = () => go(order[at - 1]);
 $("#next").onclick = () => go(order[at + 1]);
 document.querySelectorAll("nav a").forEach(a => a.onclick = e => { e.preventDefault(); go(a.hash.slice(1)); });
-document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { confetti(); go(b.dataset.go); });
+document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { if (!unlocked) return; confetti(); go(b.dataset.go); });
 $("#restart").onclick = () => location.reload();
 let wait;
-$("#introNo").onclick = () => {
+introNoBtn.onclick = e => {
+  if (!unlocked) { e.preventDefault(); return; }
   let s = 3;
   const tick = () => $("#secs").textContent = s > 0 ? `You have exactly ${s} seconds to reconsider.` : "Time's up. The only answer is yes 💘";
   $("#wrong").hidden = false; tick(); clearInterval(wait);
